@@ -27,13 +27,13 @@ với Product.
 ```text
 src/main/java/com/example/bt08/
 ├── config/                 # Cấu hình thư mục lưu file
-├── controller/             # Điều hướng trang gốc
-│   └── api/                # REST API và xử lý ngoại lệ
+├── controller/             # Điều hướng trang gốc và REST API
+│   └── api/                # CategoryAPIController, ProductAPIController, xử lý ngoại lệ
 ├── entity/                 # Category, Product và mapping JPA
 ├── exception/              # Ngoại lệ nghiệp vụ và lưu trữ
-├── model/                  # Response dùng chung
+├── model/                  # Response và ProductRequest
 ├── repository/             # Truy vấn SQL Server qua Spring Data JPA
-└── service/                # Nghiệp vụ Category và lưu file
+└── service/                # Nghiệp vụ Category, Product và lưu file
 src/main/resources/
 └── application.properties  # Cấu hình database, upload, Swagger
 src/test/                   # Unit test
@@ -70,6 +70,8 @@ bảng SQL Server.
 - Thêm Category, có thể upload icon.
 - Cập nhật tên và icon; bỏ icon mới thì giữ icon cũ.
 - Xóa Category nếu không còn Product tham chiếu; xóa icon liên quan.
+- CRUD Product, liên kết mỗi Product với một Category.
+- Đọc ảnh lưu trong `uploads` qua `/admin/products/images/{filename}`.
 - Kiểm tra tên rỗng/trùng, định dạng và dung lượng ảnh; trả lỗi HTTP phù hợp.
 
 Ảnh hỗ trợ JPG, JPEG, PNG, GIF và BMP, tối đa 5 MB. Tên file lưu bằng UUID
@@ -84,24 +86,53 @@ trong `uploads`.
 | POST | `/api/category/addCategory` | Thêm Category |
 | PUT | `/api/category/updateCategory` | Cập nhật Category |
 | DELETE | `/api/category/deleteCategory` | Xóa Category |
+| GET | `/api/product` | Lấy danh sách Product |
+| GET | `/api/product/{id}` | Tìm Product theo ID |
+| POST | `/api/product` | Thêm Product |
+| PUT | `/api/product/{id}` | Cập nhật Product |
+| DELETE | `/api/product/{id}` | Xóa Product |
+| GET | `/admin/products/images/{filename}` | Trả ảnh theo tên file trong `uploads` |
 
 API tra cứu dùng query parameter `id`; API xóa dùng `categoryId`. API thêm và
-cập nhật nhận `multipart/form-data`: `categoryName`, `categoryId` (khi cập
-nhật) và `icon` tùy chọn. Tạo thành công trả `201`; dữ liệu hợp lệ trả `200`;
-không tìm thấy trả `404`; tên/file không hợp lệ trả `400`; Category còn Product
-trả `409`.
+cập nhật nhận `multipart/form-data`: `categoryName`, `categoryId` (khi cập nhật)
+và `icon` tùy chọn. Product nhận JSON gồm `productName`, `quantity`,
+`unitPrice`, `images` (chuỗi tùy chọn), `description`, `discount`, `status` và
+`categoryId`; `createDate` được server tự gán khi tạo và giữ nguyên khi cập
+nhật. Tạo thành công trả `201`; đọc/cập nhật/xóa thành công trả `200`; không
+tìm thấy Product hoặc Category trả `404`; dữ liệu không hợp lệ trả `400`;
+Category còn Product trả `409`.
+
+Để hiển thị ảnh Product, lưu tên file trong `images` và dùng URL
+`/admin/products/images/{filename}`. Endpoint này chỉ trả file ảnh đã có trong
+`uploads`; Product API hiện không upload ảnh Product.
 
 ## 7. Hình ảnh minh họa kết quả
 
 ### Hình 1. Danh sách API trên Swagger UI
 
-![alt text](image-3.png)
+![Swagger UI hiển thị danh sách endpoint quản lý Category](./image-3.png)
 
-*Hình 1: Giao diện Swagger hiển thị các endpoint GET, POST, PUT và DELETE của
-Category.*
+*Hình 1: Swagger UI liệt kê các API GET, POST, PUT và DELETE của Category.*
 
-### Hình 2. Thêm Category và upload icon
-![alt text](image-5.png)
+### Hình 2. Nhập thông tin Category và chọn icon
+
+![Form-data thêm Category với tên Máy tính và file laptop.jpg](./image-4.png)
+
+*Hình 2: Form Swagger nhập tên “Máy tính” và chọn file `laptop.jpg` làm icon.*
+
+### Hình 3. Kết quả thêm Category
+
+![Phản hồi HTTP 201 khi thêm Category thành công](./image-5.png)
+
+*Hình 3: API trả HTTP 201, mã Category mới và tên file icon được lưu.*
+
+### Hình 4. Tra cứu ảnh Product theo tên file
+
+![Swagger UI gọi GET /admin/products/images/{filename} với tên file ảnh](./image-6.png)
+
+*Hình 4: Swagger hiển thị endpoint GET `/admin/products/images/{filename}` và
+ô nhập tên file ảnh trong thư mục `uploads`. Ảnh chụp thể hiện bước chuẩn bị
+request, chưa thể hiện response sau khi bấm Execute.*
 
 ## 8. Hướng dẫn chạy project
 
@@ -135,11 +166,13 @@ Swagger UI: [http://localhost:8080/swagger-ui/index.html](http://localhost:8080/
   **Execute**. Với API thêm/cập nhật, nhập các trường form-data và chọn file
   icon nếu cần.
 - **Postman:** nhập URL ở bảng API, chọn đúng HTTP Method. API thêm/cập nhật
-  dùng **Body → form-data**; API tra cứu và xóa truyền ID trên query string.
-- Thử ID không tồn tại để kiểm tra `404`, tên Category trùng để kiểm tra `400`,
-  và xóa Category còn Product để kiểm tra `409`.
+  Category dùng **Body → form-data**; Product dùng **Body → raw → JSON** với
+  `categoryId` trỏ tới Category đang có.
+- Thử ID không tồn tại để kiểm tra `404`, dữ liệu Product sai/Category không
+  tồn tại để kiểm tra `400`/`404`, và xóa Category còn Product để kiểm tra `409`.
 
 ## 10. Kết luận
 
-Project hoàn thành CRUD API Category, lưu dữ liệu qua Spring Data JPA vào SQL
-Server, upload icon vào thư mục `uploads` và cung cấp Swagger UI để kiểm thử.
+Project cung cấp CRUD API cho Category và Product, lưu dữ liệu qua Spring Data
+JPA vào SQL Server, upload icon Category vào thư mục `uploads` và cung cấp
+Swagger UI để kiểm thử.
